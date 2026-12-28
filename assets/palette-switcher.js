@@ -14,7 +14,9 @@
 
   // deep: hero / footer, base: headings and dark sections, soft: body text,
   // accent: small labels, links and hovers, ivory / sand / parchment: backgrounds
+  // second: a second colour for solid buttons and selected tabs, and a soft glow in the dark areas
   var PALETTES = [
+    { id: 'rose-charcoal', name: 'Dusty Rose + Charcoal', deep: '#262325', base: '#353134', soft: '#5E575B', accent: '#9A4A63', ivory: '#FEF9F8', sand: '#FAEFEF', parchment: '#F1DFE0', second: '#753F50' },
     { id: 'original', name: 'Original Brown', deep: '#3D291F', base: '#4A3327', soft: '#5E473B', accent: '#8C5B38', ivory: '#FCF9F5', sand: '#F6EFE6', parchment: '#EDE4D9' },
     { id: 'emerald', name: 'Emerald Green', deep: '#12332B', base: '#1B4439', soft: '#3F6158', accent: '#2F6B57', ivory: '#FAFAF5', sand: '#EFF3EC', parchment: '#E0E8DF' },
     { id: 'navy', name: 'Midnight Navy', deep: '#14213A', base: '#1E2F4F', soft: '#465672', accent: '#3A5A8C', ivory: '#FAFAF8', sand: '#EFF2F6', parchment: '#E0E6EE' },
@@ -27,6 +29,8 @@
     { id: 'slate', name: 'Slate Blue', deep: '#26323D', base: '#374654', soft: '#586774', accent: '#42657F', ivory: '#FAFBFB', sand: '#EFF3F5', parchment: '#E0E7EB' },
     { id: 'indigo', name: 'Royal Indigo', deep: '#1F1B45', base: '#2D2860', soft: '#544F80', accent: '#5147A0', ivory: '#FBFAFD', sand: '#F1F0F8', parchment: '#E2E0F0' }
   ];
+  // Large dark areas that share the glow. It fades out before the top edge, where the curves join.
+  var DARK_AREAS = 'main section.bg-espresso-deep:not(.border-gold\\/40),main section.to-espresso-deep,footer.bg-espresso-deep';
   var GOLD = '#CBA467';
   var STORE = 'skinic-palette';
   var STORE_OPACITY = 'skinic-palette-opacity';
@@ -94,7 +98,29 @@
     else root.style.setProperty(name, valueOf(name));
   }
 
-  // The curved section edges are drawn with the text colour but have to match a background.
+  // Kept out of the page's own style list, so updating it does not trigger another conversion.
+  var secondSheet = new CSSStyleSheet();
+  document.adoptedStyleSheets = document.adoptedStyleSheets.concat(secondSheet);
+
+  function syncSecond() {
+    if (!current.second) { secondSheet.replaceSync(''); return; }
+    var second = fade(hexToRgb(current.second)).join(' ');
+    var deep = fade(hexToRgb(current.deep)).join(' ');
+    // Solid dark fills on links and buttons; their text and see-through layers are separate variables.
+    var fills = Object.keys(seen).filter(function (name) {
+      var c = seen[name].rgb;
+      return seen[name].fades && c[0] + c[1] + c[2] <= 224;
+    });
+    secondSheet.replaceSync(
+      'a,button{' + fills.map(function (name) { return name + ':' + second; }).join(';') + '}' +
+      DARK_AREAS + '{background-color:rgb(' + deep + ');background-image:' +
+      'radial-gradient(75% 80% at 100% 100%,rgb(' + second + '/.6),rgb(' + second + '/0)),' +
+      'radial-gradient(55% 60% at 0% 100%,rgb(' + second + '/.3),rgb(' + second + '/0))}' +
+      // The gold haze over these areas turns charcoal brown.
+      'main section>[class*="radial-gradient(ellipse"][class*="203,164,103"]{background-image:none}');
+  }
+
+  // The curved section edges are drawn with the text colour but have to match the section below them.
   function syncCurves() {
     Array.prototype.forEach.call(document.querySelectorAll('.section-curve'), function (el) {
       Object.keys(seen).forEach(function (name) {
@@ -147,12 +173,14 @@
       try { rules = sheet.cssRules; } catch (e) { return; } // sheet from another site
       if (rules) convertRules(rules);
     });
+    syncSecond();
     syncCurves();
   }
 
   function apply(palette) {
     current = palette;
     Object.keys(seen).forEach(setVar);
+    syncSecond();
     syncCurves();
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = toHex(fade(hexToRgb(palette.deep)));
@@ -176,7 +204,7 @@
       '.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:12px;font-weight:600;white-space:nowrap}' +
       'button{font:inherit;cursor:pointer;color:inherit}' +
       '.hide{border:0;background:none;padding:2px 4px;color:#555;text-decoration:underline}' +
-      '.boxes{display:grid;grid-template-columns:repeat(11,34px);gap:6px}' +
+      '.boxes{display:grid;grid-template-columns:repeat(12,34px);gap:6px}' +
       '.box{width:34px;height:34px;padding:0;border:1px solid rgba(0,0,0,.25);border-radius:9px;overflow:hidden;display:grid;grid-template-rows:2fr 1fr;background:none}' +
       '.box span{display:block}.box .low{display:grid;grid-template-columns:1fr 1fr}' +
       '.box[aria-pressed=true]{outline:2px solid #222;outline-offset:2px}' +
@@ -185,11 +213,11 @@
       '.dot{width:14px;height:14px;border-radius:50%}' +
       '.fade{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;font-weight:600}' +
       '.fade input{flex:1;min-width:0;margin:0;accent-color:#222}.fade output{width:36px;text-align:right}' +
-      '.codes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}' +
+      '.codes{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin-top:10px}' +
       '.code{border:1px solid #d9d9d9;border-radius:9px;background:#fff;padding:5px 4px;font-size:10px;line-height:1.35;text-align:center;color:#555}' +
       '.code:hover{border-color:#222}.code b{display:block;font-size:11px;color:#222;user-select:text}' +
       '.code i{display:block;height:10px;border-radius:4px;border:1px solid rgba(0,0,0,.15);margin-bottom:3px}' +
-      '@media(max-width:639px){:host{bottom:calc(66px + env(safe-area-inset-bottom))}.boxes{grid-template-columns:repeat(6,1fr);justify-items:center}.panel{width:min(340px,calc(100vw - 20px))}.codes{grid-template-columns:repeat(3,1fr)}}' +
+      '@media(max-width:639px){:host{bottom:calc(66px + env(safe-area-inset-bottom))}.boxes{grid-template-columns:repeat(6,1fr);justify-items:center}.panel{width:min(340px,calc(100vw - 20px))}.codes{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}}' +
       '</style>' +
       '<div class="panel" role="group" aria-label="Colour palette preview"><div class="top"><span class="name" aria-live="polite"></span>' +
       '<button type="button" class="hide">Hide</button></div><div class="boxes"></div>' +
@@ -204,7 +232,15 @@
     var slider = shadow.querySelector('input');
     var codes = shadow.querySelector('.codes');
     var title = shadow.querySelector('.name');
-    var CODES = [['Main', 'base'], ['Dark', 'deep'], ['Accent', 'accent'], ['Light', 'sand'], ['Gold', null]];
+
+    function codesFor(p) {
+      var list = p.second
+        ? [['Charcoal', p.base], ['Charcoal 2', p.deep], ['Rose', p.second]]
+        : [['Main', p.base], ['Dark', p.deep]];
+      return list.concat([['Accent', p.accent], ['Light', p.sand]]).map(function (item) {
+        return [item[0], toHex(fade(hexToRgb(item[1])))];
+      }).concat([['Gold', GOLD]]);
+    }
 
     function copy(text) {
       var box = document.createElement('textarea');
@@ -219,15 +255,16 @@
       copy.timer = setTimeout(refresh, 1600);
     }
 
-    CODES.forEach(function (item) {
+    for (var i = 0; i < 6; i++) addCode();
+    function addCode() {
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'code';
       button.title = 'Click to copy';
-      button.innerHTML = '<i></i>' + item[0] + '<b></b>';
+      button.innerHTML = '<i></i><span></span><b></b>';
       button.addEventListener('click', function () { copy(button.querySelector('b').textContent); });
       codes.appendChild(button);
-    });
+    }
     slider.addEventListener('input', function () {
       opacity = Number(slider.value);
       write(STORE_OPACITY, String(opacity));
@@ -240,10 +277,13 @@
       shadow.querySelector('.dot').style.background = current.base;
       slider.value = opacity;
       shadow.querySelector('output').textContent = opacity + '%';
-      CODES.forEach(function (item, i) {
-        var hex = item[1] ? toHex(fade(hexToRgb(current[item[1]]))) : GOLD;
-        codes.children[i].querySelector('i').style.background = hex;
-        codes.children[i].querySelector('b').textContent = hex;
+      var list = codesFor(current);
+      Array.prototype.forEach.call(codes.children, function (button, i) {
+        button.hidden = !list[i];
+        if (!list[i]) return;
+        button.querySelector('i').style.background = list[i][1];
+        button.querySelector('span').textContent = list[i][0];
+        button.querySelector('b').textContent = list[i][1];
       });
       Array.prototype.forEach.call(boxes.children, function (box, i) {
         box.setAttribute('aria-pressed', String(PALETTES[i] === current));
@@ -261,7 +301,8 @@
       box.className = 'box';
       box.title = p.name;
       box.setAttribute('aria-label', p.name);
-      box.innerHTML = '<span style="background:' + p.base + '"></span><span class="low"><span style="background:' + GOLD +
+      var top = p.second ? 'linear-gradient(90deg,' + p.base + ' 50%,' + p.second + ' 50%)' : p.base;
+      box.innerHTML = '<span style="background:' + top + '"></span><span class="low"><span style="background:' + GOLD +
         '"></span><span style="background:' + p.parchment + '"></span></span>';
       box.addEventListener('click', function () {
         apply(p);
